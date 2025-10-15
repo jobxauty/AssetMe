@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>AssetMe</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* iOSネイティブフォントSF Proの代替と基本設定 */
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            font-size: 18px; /* 高齢者向けに基本フォントサイズを大きめに設定 */
+            overscroll-behavior-y: none;
+            touch-action: manipulation;
+        }
+
+        /* 画面全体のコンテナ */
+        .screen {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #f0f2f5;
+            flex-direction: column;
+            opacity: 0;
+            transition: opacity 0.3s ease-in-out;
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+        .screen.active {
+            display: flex;
+            opacity: 1;
+        }
+
+        /* ガラスモーフィズム */
+        .glassmorphism {
+            background: rgba(255, 255, 255, 0.6);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        /* スワイプ可能なオンボーディング画面のスタイル */
+        .onboarding-slider {
+            display: flex;
+            transition: transform 0.3s ease-in-out;
+            height: 100%;
+        }
+        .onboarding-slide {
+            min-width: 100%;
+            height: 100%;
+            box-sizing: border-box;
+        }
+
+        /* タブバーのスタイル */
+        .tab-bar {
+            padding-bottom: env(safe-area-inset-bottom, 1rem);
+        }
+
+        /* カスタムボタンの影 */
+        .btn-primary {
+            box-shadow: 0 4px 14px 0 rgba(0, 118, 255, 0.39);
+        }
+        
+        /* スクロール可能なコンテンツエリア */
+        .content-area {
+            flex-grow: 1;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        /* ヘッダー */
+        .header {
+             padding-top: env(safe-area-inset-top, 1rem);
+        }
+
+        /* モーダル */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s, visibility 0.3s;
+            z-index: 50;
+        }
+        .modal-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+        .modal-content {
+            width: 100%;
+            background: #f0f2f5;
+            border-radius: 20px 20px 0 0;
+            padding: 16px 16px 40px 16px;
+            transform: translateY(100%);
+            transition: transform 0.3s ease-out;
+        }
+        .modal-overlay.active .modal-content {
+            transform: translateY(0);
+        }
+        .modal-handle {
+            width: 40px;
+            height: 5px;
+            background-color: #d1d5db;
+            border-radius: 2.5px;
+            margin: 0 auto 16px;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 antialiased">
+
+    <!-- === 画面コンテナ === -->
+    <main id="app-container">
+
+        <!-- 1. ウェルカム画面 -->
+        <div id="welcome-screen" class="screen active justify-center items-center bg-white p-8">
+            <div class="text-center">
+                <svg class="w-24 h-24 mx-auto mb-6 text-blue-600" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2L2 7L12 12L22 7L12 2Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 17L12 22L22 17" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 12L12 17L22 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <h1 class="text-4xl font-bold text-gray-800">AssetMe</h1>
+                <p class="text-xl text-gray-600 mt-4">人生の安心を、<br>次の世代へつなぐデジタル金庫</p>
+            </div>
+            <div class="absolute bottom-16 left-8 right-8" style="padding-bottom: env(safe-area-inset-bottom);">
+                <button onclick="showScreen('onboarding-screen')" class="w-full bg-blue-600 text-white font-bold py-5 px-4 rounded-2xl text-xl hover:bg-blue-700 transition-colors btn-primary">はじめる</button>
+            </div>
+        </div>
+
+        <!-- 2. サービス概要画面 -->
+        <div id="onboarding-screen" class="screen bg-white">
+            <div class="flex-grow flex flex-col overflow-hidden">
+                <div id="onboarding-slider" class="onboarding-slider">
+                    <!-- Slide 1 -->
+                    <div class="onboarding-slide flex flex-col justify-center items-center p-8 text-center">
+                        <svg class="w-32 h-32 mx-auto mb-8 text-blue-500" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 11C14.2091 11 16 9.20914 16 7C16 4.79086 14.2091 3 12 3C9.79086 3 8 4.79086 8 7C8 9.20914 9.79086 11 12 11ZM12 11C9.33333 11 4 12.3333 4 15V19H20V15C20 12.3333 14.6667 11 12 11Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        <h2 class="text-3xl font-bold text-gray-800 mb-4">大切な情報を一箇所に</h2>
+                        <p class="text-lg text-gray-600">保険証券からアカウント情報まで、<br>あなたの大切な資産を安全に保管します。</p>
+                    </div>
+                    <!-- Slide 2 -->
+                    <div class="onboarding-slide flex flex-col justify-center items-center p-8 text-center">
+                         <svg class="w-32 h-32 mx-auto mb-8 text-blue-500" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M18 8C18 6.4087 17.3679 4.88258 16.2426 3.75736C15.1174 2.63214 13.5913 2 12 2C10.4087 2 8.88258 2.63214 7.75736 3.75736C6.63214 4.88258 6 6.4087 6 8V11H18V8Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 11H20V20C20 20.5304 19.7893 21.0391 19.4142 21.4142C19.0391 21.7893 18.5304 22 18 22H6C5.46957 22 4.96086 21.7893 4.58579 21.4142C4.21071 21.0391 4 20.5304 4 20V11Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        <h2 class="text-3xl font-bold text-gray-800 mb-4">信頼できる家族へ共有</h2>
+                        <p class="text-lg text-gray-600">万が一の時に備え、指定した情報だけを<br>信頼できるご家族に共有・継承できます。</p>
+                    </div>
+                     <!-- Slide 3 -->
+                    <div class="onboarding-slide flex flex-col justify-center items-center p-8 text-center">
+                         <svg class="w-32 h-32 mx-auto mb-8 text-blue-500" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M9 12.75L11.25 15L15 9.75M21 12C21 16.9706 16.9706 21 12 21C7.02944 21 3 16.9706 3 12C3 7.02944 7.02944 3 12 3C16.9706 3 21 7.02944 21 12Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        <h2 class="text-3xl font-bold text-gray-800 mb-4">最高のセキュリティ</h2>
+                        <p class="text-lg text-gray-600">銀行と同レベルのセキュリティで、<br>あなたの情報を厳重に保護します。</p>
+                    </div>
+                </div>
+            </div>
+            <div class="p-8 pb-12" style="padding-bottom: env(safe-area-inset-bottom, 2rem);">
+                <div id="onboarding-dots" class="flex justify-center items-center mb-6"></div>
+                <button id="onboarding-next-btn" class="w-full bg-blue-600 text-white font-bold py-5 px-4 rounded-2xl text-xl hover:bg-blue-700 transition-colors btn-primary">次へ</button>
+            </div>
+        </div>
+        
+        <!-- 3. ニックネーム登録画面 -->
+        <div id="nickname-screen" class="screen justify-center items-center bg-white p-8">
+            <div class="w-full max-w-sm text-center">
+                <h2 class="text-3xl font-bold text-gray-800 mb-4">ようこそ</h2>
+                <p class="text-lg text-gray-600 mb-12">情報共有時に表示される<br>ニックネームを登録してください。</p>
+                <input id="nickname-input" type="text" placeholder="例：田中家の父" class="w-full text-center text-xl p-4 border-2 border-gray-300 rounded-2xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition">
+            </div>
+             <div class="absolute bottom-16 left-8 right-8" style="padding-bottom: env(safe-area-inset-bottom);">
+                <button onclick="registerNickname()" class="w-full bg-blue-600 text-white font-bold py-5 px-4 rounded-2xl text-xl hover:bg-blue-700 transition-colors btn-primary">登録してはじめる</button>
+            </div>
+        </div>
+
+        <!-- 4. ホーム（ダッシュボード）画面 -->
+        <div id="home-screen" class="screen">
+            <div class="header p-6 pt-8">
+                <div class="flex justify-between items-center">
+                    <div>
+                        <p class="text-gray-500 text-lg">こんにちは</p>
+                        <h1 id="user-nickname" class="text-3xl font-bold text-gray-800"></h1>
+                    </div>
+                    <div class="w-16 h-16 rounded-full bg-gray-200 flex items-center justify-center">
+                        <svg class="w-8 h-8 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
+                    </div>
+                </div>
+            </div>
+            <div class="content-area px-6 space-y-8">
+                <!-- 継承通知エリア -->
+                <div id="inheritance-notification" class="glassmorphism p-5 rounded-2xl border border-blue-200">
+                    <div class="flex items-center">
+                        <div class="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center mr-4">
+                             <svg class="w-7 h-7 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-gray-800 text-lg">重要なお知らせ</h3>
+                            <p class="text-gray-600">田中太郎様から資産継承の通知が届いています。</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ショートカット -->
+                 <div>
+                    <h2 class="text-xl font-bold text-gray-800 mb-4">主な操作</h2>
+                    <div class="grid grid-cols-2 gap-4">
+                        <button onclick="showScreen('vault-screen', true); showModal('add-item-modal');" class="bg-white p-5 rounded-2xl text-left shadow-sm hover:bg-gray-50 transition">
+                             <svg class="w-10 h-10 text-blue-600 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                            <p class="font-bold text-lg text-gray-800">データを追加</p>
+                        </button>
+                         <button onclick="showScreen('contacts-screen', true)" class="bg-white p-5 rounded-2xl text-left shadow-sm hover:bg-gray-50 transition">
+                           <svg class="w-10 h-10 text-blue-600 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.653-.124-1.282-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.653.124-1.282.356-1.857m0 0a3.001 3.001 0 01-3.422-2.143M11 16c-1.657 0-3-1.343-3-3s1.343-3 3-3 3 1.343 3 3-1.343 3-3 3z"></path></svg>
+                            <p class="font-bold text-lg text-gray-800">連絡先を管理</p>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 最近更新したデータ -->
+                <div>
+                    <h2 class="text-xl font-bold text-gray-800 mb-4">最近更新したデータ</h2>
+                    <div id="recent-files-list" class="space-y-3">
+                        <!-- JSで動的に生成 -->
+                    </div>
+                </div>
+                
+                <!-- ストレージ使用状況 -->
+                 <div class="pb-32">
+                    <h2 class="text-xl font-bold text-gray-800 mb-4">ストレージ</h2>
+                    <div class="bg-white p-5 rounded-2xl shadow-sm">
+                        <div class="flex justify-between items-center mb-2 text-gray-600">
+                            <span>使用量</span>
+                            <span>1GB中の250MB</span>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-3">
+                            <div class="bg-blue-500 h-3 rounded-full" style="width: 25%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div id="tab-bar-home" class="tab-bar"></div>
+        </div>
+        
+        <!-- 5. データ保管庫画面 -->
+        <div id="vault-screen" class="screen">
+            <div class="header p-6 pt-8">
+                <!-- JSで動的に生成 -->
+            </div>
+             <div class="content-area px-6 space-y-3 pb-32">
+                <div id="file-list" class="space-y-3">
+                    <!-- JSで動的に生成 -->
+                </div>
+            </div>
+            <button onclick="showModal('add-item-modal')" class="absolute bottom-28 right-6 bg-blue-600 text-white rounded-full p-5 shadow-lg hover:bg-blue-700 transition-transform hover:scale-105 btn-primary">
+                <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
+            </button>
+            <div id="tab-bar-vault" class="tab-bar"></div>
+        </div>
+
+        <!-- 8. 連絡先一覧画面 -->
+        <div id="contacts-screen" class="screen">
+            <div class="header p-6 pt-8 flex justify-between items-center">
+                 <h1 class="text-4xl font-bold text-gray-800">連絡先</h1>
+                 <button class="text-blue-600 font-bold text-lg">追加</button>
+            </div>
+            <div class="content-area px-6 space-y-3 pb-32">
+                <div id="contacts-list" class="space-y-3">
+                     <!-- JSで動的に生成 -->
+                </div>
+            </div>
+            <div id="tab-bar-contacts" class="tab-bar"></div>
+        </div>
+
+        <!-- 11. 設定画面 -->
+        <div id="settings-screen" class="screen">
+            <div class="header p-6 pt-8">
+                 <h1 class="text-4xl font-bold text-gray-800">設定</h1>
+            </div>
+             <div class="content-area px-6 space-y-4 pb-32">
+                 <div class="bg-white rounded-2xl shadow-sm">
+                    <a href="#" class="block p-5 border-b border-gray-100 text-lg text-gray-800">ニックネーム変更</a>
+                    <a href="#" class="block p-5 border-b border-gray-100 text-lg text-gray-800">機種変更</a>
+                    <a href="#" class="block p-5 text-lg text-gray-800">利用規約</a>
+                 </div>
+                 <div class="bg-white rounded-2xl shadow-sm">
+                    <a href="#" class="block p-5 text-lg text-red-600 font-semibold">退会する</a>
+                 </div>
+            </div>
+            <div id="tab-bar-settings" class="tab-bar"></div>
+        </div>
+        
+        <!-- 6. データ詳細画面 (動的生成) -->
+        <div id="detail-screen" class="screen bg-white">
+            <!-- JSで動的に生成 -->
+        </div>
+
+        <!-- NEW: データ登録画面 (PDF) -->
+        <div id="add-pdf-screen" class="screen bg-white">
+            <!-- JSで動的に生成 -->
+        </div>
+        <!-- NEW: データ登録画面 (アカウント) -->
+        <div id="add-account-screen" class="screen bg-white">
+            <!-- JSで動的に生成 -->
+        </div>
+        <!-- NEW: 共有設定画面 -->
+        <div id="share-settings-screen" class="screen">
+            <!-- JSで動的に生成 -->
+        </div>
+        <!-- NEW: 継承設定画面 -->
+        <div id="inheritance-settings-screen" class="screen">
+            <!-- JSで動的に生成 -->
+        </div>
+
+    </main>
+    
+    <!-- === モーダルコンテナ === -->
+    <div id="modal-container">
+        <!-- 7. データ登録種別選択モーダル -->
+        <div id="add-item-modal" class="modal-overlay" onclick="closeAllModals(event)">
+            <div class="modal-content">
+                <div class="modal-handle"></div>
+                <h2 class="text-2xl font-bold text-gray-800 mb-6 text-center">何を追加しますか？</h2>
+                <div class="space-y-4">
+                    <button onclick="showAddScreen('pdf')" class="w-full bg-white p-6 rounded-2xl text-left flex items-center shadow-sm hover:bg-gray-50 transition">
+                        <svg class="w-10 h-10 text-blue-600 mr-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                        <div>
+                            <p class="font-bold text-xl text-gray-800">重要文書 (PDF)</p>
+                            <p class="text-gray-600">保険証券、権利書など</p>
+                        </div>
+                    </button>
+                    <button onclick="showAddScreen('account')" class="w-full bg-white p-6 rounded-2xl text-left flex items-center shadow-sm hover:bg-gray-50 transition">
+                       <svg class="w-10 h-10 text-blue-600 mr-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+                        <div>
+                            <p class="font-bold text-xl text-gray-800">アカウント情報</p>
+                            <p class="text-gray-600">WebサイトのIDなど</p>
+                        </div>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        // --- 状態管理 ---
+        const appState = {
+            currentScreen: 'welcome-screen',
+            nickname: '田中一郎',
+            onboarding: {
+                totalSlides: 3,
+                currentSlide: 0,
+            },
+            vaultState: {
+                currentFolderId: 'root',
+                breadcrumbs: [{ id: 'root', name: '保管庫' }]
+            },
+            files: {
+                1: { id: 1, parentId: 'root', type: 'folder', name: '保険関連', isImportant: false },
+                2: { id: 2, parentId: 'root', type: 'folder', name: '不動産', isImportant: true },
+                3: { id: 3, parentId: 'root', type: 'pdf', name: '生命保険証券_2024.pdf', updated: '2025/10/08', isImportant: true },
+                4: { id: 4, parentId: 'root', type: 'account', name: '銀行オンラインサービス', updated: '2025/10/05', isImportant: false },
+                5: { id: 5, parentId: 1, type: 'pdf', name: '自動車保険.pdf', updated: '2025/09/20', isImportant: false },
+                6: { id: 6, parentId: 1, type: 'pdf', name: '火災保険証券.pdf', updated: '2025/08/11', isImportant: false },
+                7: { id: 7, parentId: 2, type: 'pdf', name: '土地権利書_A.pdf', updated: '2024/05/10', isImportant: true },
+                8: { id: 8, parentId: 2, type: 'pdf', name: '建物登記簿謄本.pdf', updated: '2024/02/15', isImportant: false },
+            },
+            contacts: [
+                { id: 1, name: '田中花子', relation: '妻' },
+                { id: 2, name: '田中太郎', relation: '長男' },
+                { id: 3, name: '山田健太', relation: '税理士' },
+            ]
+        };
+
+        // --- ナビゲーション ---
+        function showScreen(screenId, isTab = false) {
+            document.querySelectorAll('.screen').forEach(screen => {
+                screen.classList.remove('active');
+            });
+            document.getElementById(screenId).classList.add('active');
+            appState.currentScreen = screenId;
+            if (isTab) {
+                updateTabBars(screenId.replace('-screen', ''));
+                if (screenId === 'vault-screen') {
+                    // 保管庫タブが選択されたら、ルートフォルダに戻す
+                    navigateVaultTo(0);
+                }
+            }
+        }
+
+        // --- 初期化処理 ---
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('user-nickname').textContent = appState.nickname;
+            renderRecentFiles();
+            renderFileList();
+            renderContactsList();
+            setupOnboarding();
+            renderTabBars();
+            updateTabBars('home');
+
+            // 最初の画面表示（開発用：直接ホーム画面を開く場合はここをコメントアウト解除）
+            // showScreen('home-screen', true);
+        });
+        
+        // --- データ描画 ---
+        function renderRecentFiles() {
+            const listEl = document.getElementById('recent-files-list');
+            const allFiles = Object.values(appState.files);
+            const recentFiles = allFiles.filter(f => f.type !== 'folder').sort((a,b) => new Date(b.updated) - new Date(a.updated)).slice(0, 3);
+            listEl.innerHTML = recentFiles.map(file => createFileItemHTML(file, 'recent')).join('');
+        }
+
+        function renderFileList() {
+            const listEl = document.getElementById('file-list');
+            const vaultHeader = document.querySelector('#vault-screen .header');
+            
+            // パンくずリストを生成
+            const breadcrumbsHTML = appState.vaultState.breadcrumbs.map((crumb, index) => {
+                if (index === appState.vaultState.breadcrumbs.length - 1) {
+                    return `<span class="font-bold text-gray-800 text-4xl">${crumb.name}</span>`;
+                }
+                return `<span class="text-blue-600 text-lg" onclick="navigateVaultTo(${index})">${crumb.name}</span> <span class="mx-1 text-gray-400">/</span>`;
+            }).join('');
+
+            // ヘッダーを更新
+            const headerContent = appState.vaultState.breadcrumbs.length > 1 ?
+                `<div class="text-lg mb-2">${breadcrumbsHTML.substring(0, breadcrumbsHTML.lastIndexOf('<span class="mx-1 text-gray-400">/</span>'))}</div><h1 class="text-4xl font-bold text-gray-800">${appState.vaultState.breadcrumbs[appState.vaultState.breadcrumbs.length - 1].name}</h1>` :
+                `<h1 class="text-4xl font-bold text-gray-800">保管庫</h1>`;
+            
+            vaultHeader.innerHTML = `
+                ${headerContent}
+                <div class="relative mt-6">
+                    <input type="text" placeholder="検索" class="w-full text-lg p-4 pl-12 border-2 border-gray-200 bg-white rounded-2xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition">
+                    <svg class="w-6 h-6 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                </div>`;
+
+            // ファイルリストを生成
+            const currentFolderId = appState.vaultState.currentFolderId;
+            const allFiles = Object.values(appState.files);
+            const filesInCurrentFolder = allFiles.filter(f => f.parentId === currentFolderId);
+            
+            // フォルダを先に、次にファイルをソート
+            filesInCurrentFolder.sort((a, b) => {
+                if (a.type === 'folder' && b.type !== 'folder') return -1;
+                if (a.type !== 'folder' && b.type === 'folder') return 1;
+                return a.name.localeCompare(b.name);
+            });
+
+            listEl.innerHTML = filesInCurrentFolder.map(file => createFileItemHTML(file, 'vault')).join('');
+        }
+        
+        function renderContactsList() {
+            const listEl = document.getElementById('contacts-list');
+            listEl.innerHTML = appState.contacts.map(contact => `
+                <div class="bg-white p-5 rounded-2xl flex items-center justify-between shadow-sm">
+                    <div>
+                        <p class="font-bold text-xl text-gray-800">${contact.name}</p>
+                        <p class="text-gray-600">${contact.relation}</p>
+                    </div>
+                    <svg class="w-7 h-7 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                </div>
+            `).join('');
+        }
+
+        function createFileItemHTML(file, context) {
+            const isFolder = file.type === 'folder';
+            const icon = isFolder ? 
+                `<svg class="w-10 h-10 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path></svg>` :
+                (file.type === 'pdf' ? 
+                    `<svg class="w-10 h-10 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>` :
+                    `<svg class="w-10 h-10 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>`);
+            
+            const info = isFolder ? 
+                `<p class="text-gray-600">${Object.values(appState.files).filter(f => f.parentId === file.id).length}個のアイテム</p>` :
+                `<p class="text-gray-600">更新日: ${file.updated}</p>`;
+
+            return `
+                <div onclick="handleItemClick(${file.id})" class="bg-white p-4 rounded-2xl flex items-center shadow-sm hover:bg-gray-50 transition cursor-pointer">
+                    <div class="mr-4">${icon}</div>
+                    <div class="flex-grow min-w-0">
+                        <p class="font-bold text-xl text-gray-800 truncate">${file.name}</p>
+                        ${info}
+                    </div>
+                    ${file.isImportant ? `<svg class="w-6 h-6 text-yellow-500 ml-4 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"></path></svg>` : ''}
+                    ${context === 'vault' ? `<svg class="w-7 h-7 text-gray-300 ml-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>`: ''}
+                </div>
+            `;
+        }
+        
+        // --- データ詳細画面 ---
+        function showDetailScreen(fileId) {
+            const file = appState.files[fileId];
+            if (!file || file.type === 'folder') return;
+            
+            const detailScreen = document.getElementById('detail-screen');
+            
+            const importantIcon = file.isImportant ?
+                `<svg class="w-8 h-8 text-yellow-500" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"></path></svg>` :
+                `<svg class="w-8 h-8 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.783-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"></path></svg>`;
+
+            const content = file.type === 'pdf' ?
+                `<div class="p-6 text-center">
+                    <svg class="w-32 h-32 text-red-500 mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
+                    <p class="mt-4 text-gray-600">（ここにPDFプレビューが表示されます）</p>
+                </div>` :
+                `<div class="p-6 space-y-4">
+                    <div class="bg-gray-100 p-4 rounded-xl">
+                        <p class="text-gray-500">サービス名</p>
+                        <p class="text-xl font-semibold text-gray-800">${file.name}</p>
+                    </div>
+                    <div class="bg-gray-100 p-4 rounded-xl">
+                        <p class="text-gray-500">ユーザーID</p>
+                        <p class="text-xl font-semibold text-gray-800">user_tanaka_123</p>
+                    </div>
+                </div>`;
+
+            detailScreen.innerHTML = `
+                <div class="header p-6 pt-8 flex items-center bg-white border-b border-gray-200">
+                    <button onclick="showScreen('vault-screen', true)" class="p-2 -ml-2">
+                        <svg class="w-8 h-8 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                    </button>
+                    <h1 class="text-2xl font-bold text-gray-800 truncate ml-2 flex-grow">${file.name}</h1>
+                    <button onclick="toggleImportantStatus(${file.id})" class="p-2 ml-2">${importantIcon}</button>
+                </div>
+                <div class="content-area">${content}</div>
+                <div class="p-6 bg-white border-t border-gray-200" style="padding-bottom: env(safe-area-inset-bottom, 1.5rem);">
+                    <div class="grid grid-cols-2 gap-4">
+                         <button onclick="showShareSettingsScreen(${file.id})" class="w-full bg-blue-100 text-blue-800 font-bold py-4 px-4 rounded-2xl text-lg hover:bg-blue-200 transition-colors">共有設定</button>
+                         <button onclick="showInheritanceSettingsScreen(${file.id})" class="w-full bg-blue-100 text-blue-800 font-bold py-4 px-4 rounded-2xl text-lg hover:bg-blue-200 transition-colors">継承設定</button>
+                    </div>
+                     <button class="w-full bg-red-50 text-red-600 font-bold py-4 px-4 rounded-2xl text-lg hover:bg-red-100 transition-colors mt-4">削除</button>
+                </div>
+            `;
+            showScreen('detail-screen');
+        }
+
+        // --- 新規画面生成 ---
+        function showAddScreen(type) {
+            closeAllModals({target: document.querySelector('.modal-overlay')});
+            const screenId = `add-${type}-screen`;
+            const screenEl = document.getElementById(screenId);
+            const title = type === 'pdf' ? '重要文書の追加' : 'アカウント情報の追加';
+            
+            let formContent = '';
+            if (type === 'pdf') {
+                formContent = `
+                    <div class="mb-6">
+                        <label class="text-lg text-gray-600 mb-2 block">ファイル名</label>
+                        <input type="text" placeholder="例：生命保険証券_2025" class="w-full text-xl p-4 border-2 border-gray-300 rounded-2xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition">
+                    </div>
+                    <div>
+                        <label class="text-lg text-gray-600 mb-2 block">PDFファイル</label>
+                        <div class="border-2 border-dashed border-gray-300 rounded-2xl p-8 text-center bg-gray-50">
+                            <svg class="w-16 h-16 text-gray-400 mx-auto mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+                            <p class="text-gray-600">ここにファイルをドラッグ＆ドロップ</p>
+                            <p class="text-gray-500 my-2">または</p>
+                            <button class="bg-blue-100 text-blue-800 font-bold py-3 px-6 rounded-xl text-lg hover:bg-blue-200 transition-colors">ファイルを選択</button>
+                        </div>
+                    </div>
+                `;
+            } else { // account
+                formContent = `
+                    <div class="mb-6">
+                        <label class="text-lg text-gray-600 mb-2 block">サービス名</label>
+                        <input type="text" placeholder="例：銀行オンラインサービス" class="w-full text-xl p-4 border-2 border-gray-300 rounded-2xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition">
+                    </div>
+                     <div class="mb-6">
+                        <label class="text-lg text-gray-600 mb-2 block">ID / ユーザー名</label>
+                        <input type="text" class="w-full text-xl p-4 border-2 border-gray-300 rounded-2xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition">
+                    </div>
+                    <div>
+                        <label class="text-lg text-gray-600 mb-2 block">メモ</label>
+                        <textarea rows="4" placeholder="（パスワードはここには保存しないでください）" class="w-full text-xl p-4 border-2 border-gray-300 rounded-2xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"></textarea>
+                    </div>
+                `;
+            }
+
+            screenEl.innerHTML = `
+                <div class="header p-6 pt-8 flex items-center bg-white border-b border-gray-200">
+                    <button onclick="showScreen('vault-screen', true)" class="p-2 -ml-2">
+                        <svg class="w-8 h-8 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                    </button>
+                    <h1 class="text-2xl font-bold text-gray-800 ml-2">${title}</h1>
+                </div>
+                <div class="content-area p-6">${formContent}</div>
+                <div class="p-6 bg-white border-t border-gray-200" style="padding-bottom: env(safe-area-inset-bottom, 1.5rem);">
+                    <button class="w-full bg-blue-600 text-white font-bold py-5 px-4 rounded-2xl text-xl hover:bg-blue-700 transition-colors btn-primary">保存</button>
+                </div>
+            `;
+            showScreen(screenId);
+        }
+        
+        function showShareSettingsScreen(fileId) {
+            const file = appState.files[fileId];
+            const screenEl = document.getElementById('share-settings-screen');
+            screenEl.innerHTML = `
+                <div class="header p-6 pt-8 flex items-center">
+                     <button onclick="showDetailScreen(${file.id})" class="p-2 -ml-2">
+                        <svg class="w-8 h-8 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                    </button>
+                    <h1 class="text-2xl font-bold text-gray-800 ml-2">共有設定</h1>
+                </div>
+                <div class="content-area p-6 space-y-6">
+                    <div>
+                        <h3 class="text-lg font-bold text-gray-800 mb-2">共有するアイテム</h3>
+                        <div class="bg-white p-4 rounded-xl flex items-center">
+                            <svg class="w-8 h-8 text-red-500 mr-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
+                            <span class="font-semibold">${file.name}</span>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-gray-800 mb-2">共有相手</h3>
+                        <div class="bg-white p-4 rounded-xl">${appState.contacts.map(c => `
+                            <div class="flex items-center justify-between py-2 ${c.id !== appState.contacts[appState.contacts.length-1].id ? 'border-b border-gray-100' : ''}">
+                                <span>${c.name} (${c.relation})</span>
+                                <input type="checkbox" class="h-6 w-6 rounded-md border-gray-300 text-blue-600 focus:ring-blue-500">
+                            </div>`).join('')}
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-gray-800 mb-2">共有期間</h3>
+                         <select class="w-full text-lg p-4 border-2 bg-white border-gray-200 rounded-xl">
+                            <option>1時間</option>
+                            <option>24時間</option>
+                            <option>7日間</option>
+                            <option>無期限</option>
+                        </select>
+                    </div>
+                </div>
+                 <div class="p-6 bg-gray-100 border-t border-gray-200" style="padding-bottom: env(safe-area-inset-bottom, 1.5rem);">
+                    <button class="w-full bg-blue-600 text-white font-bold py-5 px-4 rounded-2xl text-xl hover:bg-blue-700 transition-colors btn-primary">この内容で共有</button>
+                </div>
+            `;
+            showScreen('share-settings-screen');
+        }
+
+        function showInheritanceSettingsScreen(fileId) {
+            const file = appState.files[fileId];
+            const screenEl = document.getElementById('inheritance-settings-screen');
+            screenEl.innerHTML = `
+                 <div class="header p-6 pt-8 flex items-center">
+                     <button onclick="showDetailScreen(${file.id})" class="p-2 -ml-2">
+                        <svg class="w-8 h-8 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                    </button>
+                    <h1 class="text-2xl font-bold text-gray-800 ml-2">継承設定</h1>
+                </div>
+                <div class="content-area p-6 space-y-6">
+                     <div>
+                        <h3 class="text-lg font-bold text-gray-800 mb-2">継承するアイテム</h3>
+                        <div class="bg-white p-4 rounded-xl flex items-center">
+                            <svg class="w-8 h-8 text-red-500 mr-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
+                            <span class="font-semibold">${file.name}</span>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-gray-800 mb-2">継承する相手</h3>
+                        <div class="bg-white p-4 rounded-xl">${appState.contacts.map(c => `
+                            <div class="flex items-center justify-between py-2 ${c.id !== appState.contacts[appState.contacts.length-1].id ? 'border-b border-gray-100' : ''}">
+                                <span>${c.name} (${c.relation})</span>
+                                <input type="radio" name="inheritance_contact" class="h-6 w-6 border-gray-300 text-blue-600 focus:ring-blue-500">
+                            </div>`).join('')}
+                        </div>
+                    </div>
+                </div>
+                <div class="p-6 bg-gray-100 border-t border-gray-200" style="padding-bottom: env(safe-area-inset-bottom, 1.5rem);">
+                    <button class="w-full bg-blue-600 text-white font-bold py-5 px-4 rounded-2xl text-xl hover:bg-blue-700 transition-colors btn-primary">この内容で設定</button>
+                </div>
+            `;
+            showScreen('inheritance-settings-screen');
+        }
+
+        // --- フォルダ操作 ---
+        function handleItemClick(itemId) {
+            const item = appState.files[itemId];
+            if (item.type === 'folder') {
+                appState.vaultState.currentFolderId = itemId;
+                appState.vaultState.breadcrumbs.push({ id: itemId, name: item.name });
+                renderFileList();
+            } else {
+                showDetailScreen(itemId);
+            }
+        }
+
+        function navigateVaultTo(breadcrumbIndex) {
+            appState.vaultState.breadcrumbs = appState.vaultState.breadcrumbs.slice(0, breadcrumbIndex + 1);
+            const newCurrentFolder = appState.vaultState.breadcrumbs[appState.vaultState.breadcrumbs.length - 1];
+            appState.vaultState.currentFolderId = newCurrentFolder.id;
+            renderFileList();
+        }
+
+        // --- 重要マーク操作 ---
+        function toggleImportantStatus(fileId) {
+            const file = appState.files[fileId];
+            if (file) {
+                file.isImportant = !file.isImportant;
+                // 詳細画面を再描画して星の状態を更新
+                showDetailScreen(fileId);
+                // 裏でリストも再描画
+                renderFileList();
+                renderRecentFiles();
+            }
+        }
+
+        // --- タブバー ---
+        const tabs = [
+            { id: 'home', label: 'ホーム', icon: `<svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>` },
+            { id: 'vault', label: '保管庫', icon: `<svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/></svg>` },
+            { id: 'contacts', label: '連絡先', icon: `<svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M15 21a6 6 0 00-9-5.197M15 11a4 4 0 110-5.292"/></svg>` },
+            { id: 'settings', label: '設定', icon: `<svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>` }
+        ];
+
+        function renderTabBars() {
+            const tabBarContainers = document.querySelectorAll('.tab-bar');
+            tabBarContainers.forEach(container => {
+                const screenId = container.id.replace('tab-bar-', '');
+                container.innerHTML = `
+                    <div class="fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-sm border-t border-gray-200">
+                        <div class="flex justify-around items-start pt-3 pb-2" style="padding-bottom: env(safe-area-inset-bottom, 0.5rem);">
+                            ${tabs.map(tab => `
+                                <button onclick="showScreen('${tab.id}-screen', true)" data-tab="${tab.id}" class="tab-item flex flex-col items-center justify-center text-gray-500 transition-colors" style="flex: 1;">
+                                    ${tab.icon}
+                                    <span class="text-xs mt-1 font-semibold">${tab.label}</span>
+                                </button>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            });
+        }
+        
+        function updateTabBars(activeTabId) {
+             document.querySelectorAll('.tab-item').forEach(item => {
+                if (item.dataset.tab === activeTabId) {
+                    item.classList.remove('text-gray-500');
+                    item.classList.add('text-blue-600');
+                } else {
+                    item.classList.add('text-gray-500');
+                    item.classList.remove('text-blue-600');
+                }
+            });
+        }
+        
+        // --- モーダル ---
+        function showModal(modalId) {
+            document.getElementById(modalId).classList.add('active');
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.remove('active');
+        }
+        
+        function closeAllModals(event) {
+            if (event.target.classList.contains('modal-overlay')) {
+                document.querySelectorAll('.modal-overlay').forEach(modal => modal.classList.remove('active'));
+            }
+        }
+
+
+        // --- オンボーディング機能 ---
+        function setupOnboarding() {
+            const slider = document.getElementById('onboarding-slider');
+            const dotsContainer = document.getElementById('onboarding-dots');
+            const nextBtn = document.getElementById('onboarding-next-btn');
+
+            for (let i = 0; i < appState.onboarding.totalSlides; i++) {
+                const dot = document.createElement('div');
+                dot.classList.add('w-3', 'h-3', 'rounded-full', 'mx-1', 'transition-colors');
+                dot.classList.add(i === 0 ? 'bg-blue-600' : 'bg-gray-300');
+                dotsContainer.appendChild(dot);
+            }
+
+            nextBtn.addEventListener('click', () => {
+                if (appState.onboarding.currentSlide < appState.onboarding.totalSlides - 1) {
+                    appState.onboarding.currentSlide++;
+                    updateOnboardingView();
+                } else {
+                    showScreen('nickname-screen');
+                }
+            });
+        }
+        
+        function updateOnboardingView() {
+            const slider = document.getElementById('onboarding-slider');
+            const dots = document.querySelectorAll('#onboarding-dots > div');
+            const nextBtn = document.getElementById('onboarding-next-btn');
+            
+            slider.style.transform = `translateX(-${appState.onboarding.currentSlide * 100}%)`;
+            
+            dots.forEach((dot, index) => {
+                dot.classList.toggle('bg-blue-600', index === appState.onboarding.currentSlide);
+                dot.classList.toggle('bg-gray-300', index !== appState.onboarding.currentSlide);
+            });
+
+            if (appState.onboarding.currentSlide === appState.onboarding.totalSlides - 1) {
+                nextBtn.textContent = '同意して次へ';
+            } else {
+                nextBtn.textContent = '次へ';
+            }
+        }
+
+        // --- ニックネーム登録 ---
+        function registerNickname() {
+            const nickname = document.getElementById('nickname-input').value;
+            if (nickname.trim()) {
+                appState.nickname = nickname.trim();
+                document.getElementById('user-nickname').textContent = appState.nickname;
+                showScreen('home-screen', true);
+            }
+        }
+    </script>
+</body>
+</html>
+
